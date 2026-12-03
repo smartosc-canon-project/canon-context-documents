@@ -1,0 +1,152 @@
+repos:
+  - name: demo-inventory
+    role: Product catalog and stock reservation microservice (inventory-service)
+    description: >
+      TypeScript/Express HTTP service (default port 4001) managing the in-memory
+      ShopLite product catalog in VND, low-stock flags, and atomic, idempotent
+      per-order stock reservations and releases.
+  - name: demo-api
+    role: Order lifecycle and pricing API (orders-api)
+    description: >
+      C#/ASP.NET Core 8 HTTP API (default port 5080) owning order validation,
+      authoritative pricing, discount codes (SAVE10, VIP20), shipping rules,
+      order state transitions (Pending, Paid, Cancelled, Expired), and
+      notification tracking using in-memory storage.
+  - name: demo-web
+    role: Customer-facing storefront SPA (storefront-web)
+    description: >
+      Vanilla TypeScript/Vite single-page web application providing product
+      catalog browsing, a localStorage-backed shopping cart with mirrored limits,
+      checkout, order history lookup, payment, and cancellation.
+  - name: demo-worker
+    role: Background expiration and notification polling worker (notify-worker)
+    description: >
+      Standard-library Python 3.11+ CLI worker polling orders-api every 15 seconds
+      to expire overdue unpaid orders after 30 minutes and emit customer status
+      notifications to a local JSONL outbox.
+
+integrations:
+  - system: demo-inventory
+    protocol: HTTP/JSON (REST)
+    direction: both
+    repos:
+      - demo-api
+      - demo-inventory
+    description: >
+      orders-api calls inventory-service (default http://localhost:4001, 5s timeout)
+      to fetch authoritative product snapshots (GET /api/products/{sku}), reserve
+      stock atomically on order creation (POST /api/stock/reserve), and release
+      held stock on cancellation or expiration (POST /api/stock/release).
+    sources:
+      - demo-api/Services/InventoryClient.cs:10-56
+      - demo-api/Program.cs:16-20
+      - demo-api/appsettings.json:9-11
+      - demo-inventory/src/app.ts:36-62
+
+  - system: demo-inventory
+    protocol: HTTP/JSON (REST)
+    direction: both
+    repos:
+      - demo-web
+      - demo-inventory
+    description: >
+      storefront-web fetches active catalog products and stock badges directly
+      from inventory-service via GET /api/products (configured by
+      VITE_INVENTORY_API, default http://localhost:4001) with wildcard CORS.
+    sources:
+      - demo-web/src/api.ts:1
+      - demo-web/src/api.ts:67
+      - demo-web/.env.example:1
+      - demo-inventory/src/app.ts:15-34
+
+  - system: demo-api
+    protocol: HTTP/JSON (REST)
+    direction: both
+    repos:
+      - demo-web
+      - demo-api
+    description: >
+      storefront-web communicates with orders-api (configured by VITE_ORDERS_API,
+      default http://localhost:5080) to list customer orders (GET /api/orders?email=),
+      submit checkout (POST /api/orders), pay pending orders (POST /api/orders/{id}/pay),
+      and cancel orders (POST /api/orders/{id}/cancel).
+    sources:
+      - demo-web/src/api.ts:2
+      - demo-web/src/api.ts:69-77
+      - demo-web/.env.example:2
+      - demo-api/Controllers/OrdersController.cs:15-33
+      - demo-api/Program.cs:22-23
+
+  - system: demo-api
+    protocol: HTTP/JSON (REST polling)
+    direction: both
+    repos:
+      - demo-worker
+      - demo-api
+    description: >
+      notify-worker polls orders-api (ORDERS_API_URL, default http://localhost:5080,
+      10s timeout, 3 retries on 5xx/network errors) to list Pending orders
+      (GET /api/orders?status=Pending), expire overdue orders
+      (POST /api/orders/{id}/expire), fetch unnotified orders
+      (GET /api/orders/pending-notifications), and acknowledge delivery
+      (POST /api/orders/{id}/notified).
+    sources:
+      - demo-worker/notify_worker/client.py:17-61
+      - demo-worker/notify_worker/config.py:7-8
+      - demo-worker/notify_worker/jobs.py:21-44
+      - demo-api/Controllers/OrdersController.cs:15-17
+      - demo-api/Controllers/OrdersController.cs:35-44
+
+  - system: local-jsonl-outbox
+    protocol: File I/O (UTF-8 JSONL)
+    direction: outbound
+    repos:
+      - demo-worker
+    description: >
+      notify-worker appends rendered customer notification records (sentAt,
+      orderId, status, to, subject, body) to a local JSONL file configured via
+      OUTBOX_PATH (default outbox.jsonl) as a stand-in for an external email provider.
+    sources:
+      - demo-worker/notify_worker/outbox.py:5-14
+      - demo-worker/notify_worker/config.py:12
+      - demo-worker/README.md:20
+
+  - system: browser-local-storage
+    protocol: Web Storage API (localStorage)
+    direction: both
+    repos:
+      - demo-web
+    description: >
+      storefront-web persists the customer shopping cart under key "shoplite.cart"
+      and last-used customer email under key "shoplite.email" across page reloads.
+    sources:
+      - demo-web/src/cart.ts:14
+      - demo-web/src/cart.ts:19-26
+      - demo-web/src/cart.ts:66-68
+      - demo-web/src/main.ts:15
+      - demo-web/src/main.ts:145
+      - demo-web/src/main.ts:160-162
+
+  - system: in-memory-order-store
+    protocol: In-process memory (ConcurrentDictionary)
+    direction: both
+    repos:
+      - demo-api
+    description: >
+      orders-api stores all Order aggregates in an in-memory ConcurrentDictionary
+      inside singleton OrderRepository with no external database or message queue.
+    sources:
+      - demo-api/Data/OrderRepository.cs:6-13
+      - demo-api/README.md:12
+
+  - system: in-memory-inventory-store
+    protocol: In-process memory (Map)
+    direction: both
+    repos:
+      - demo-inventory
+    description: >
+      inventory-service stores seeded Product records and active Reservation
+      records in in-memory JavaScript Maps with no external database.
+    sources:
+      - demo-inventory/src/catalog.ts:12-19
+      - demo-inventory/src/inventory.ts:33-38

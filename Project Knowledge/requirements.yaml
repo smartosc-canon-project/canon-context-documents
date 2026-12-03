@@ -1,0 +1,268 @@
+requirements:
+  - id: REQ-001
+    statement: >
+      Customers should only see active products in the online catalog with prices
+      clearly formatted in VND, while discontinued items stay hidden from shoppers.
+    asked_by: Trang Vo (Merchandising Manager)
+    asked_on: "2026-10-15"
+    source: Kickoff meeting (2026-10-15)
+    status: accepted
+    feature: "1.1"
+    notes: >
+      Implemented via GET /api/products (active-only default, ?includeInactive=true
+      for internal inspection) and storefront product grid with vi-VN VND formatting.
+
+  - id: REQ-002
+    statement: >
+      Show shoppers an urgent low-stock badge when an item has 5 or fewer units
+      left, and disable the Add to Cart button once stock hits zero.
+    asked_by: Trang Vo (Merchandising Manager)
+    asked_on: "2026-10-15"
+    source: Kickoff meeting (2026-10-15)
+    status: accepted
+    feature: "1.2"
+    notes: >
+      Backed by LOW_STOCK_THRESHOLD = 5 in demo-inventory and "Only {stock} left"
+      / "Out of stock" badges in demo-web.
+
+  - id: REQ-003
+    statement: >
+      When a customer checks out, reserve all items in their order together so we
+      never oversell a product or end up with half-reserved orders if one SKU runs out.
+    asked_by: Minh Nguyen (Operations Lead)
+    asked_on: "2026-10-15"
+    source: Kickoff meeting (2026-10-15)
+    status: accepted
+    feature: "1.3"
+    notes: >
+      Implemented as all-or-nothing, idempotent POST /api/stock/reserve keyed by
+      orderId in demo-inventory.
+
+  - id: REQ-004
+    statement: >
+      Keep the shopper's cart if they refresh the page, and prevent huge bulk
+      carts by capping each order at 10 different products and 20 units per product.
+    asked_by: Linh Tran (Product Owner)
+    asked_on: "2026-10-20"
+    source: Email from Product Owner
+    status: accepted
+    feature: "2.1"
+    notes: >
+      Persisted in localStorage ("shoplite.cart") and enforced in both demo-web
+      (MAX_LINES = 10, MAX_QUANTITY_PER_LINE = 20) and demo-api.
+
+  - id: REQ-005
+    statement: >
+      Support promo codes SAVE10 (10% off up to 100,000 VND) and VIP20 (20% off
+      up to 300,000 VND for orders of at least 1,000,000 VND), and charge 30,000 VND
+      shipping unless the post-discount total reaches 500,000 VND.
+    asked_by: Linh Tran (Product Owner)
+    asked_on: "2026-10-20"
+    source: Email from Product Owner
+    status: accepted
+    feature: "2.2"
+    notes: >
+      Authoritative rules live in demo-api PricingService (BR-005, BR-006, BR-007).
+
+  - id: REQ-006
+    statement: >
+      Lock in the product name and price at the moment the customer places the
+      order so later catalog price changes never alter past order totals.
+    asked_by: Minh Nguyen (Operations Lead)
+    asked_on: "2026-11-02"
+    source: Requirements review (2026-11-02)
+    status: accepted
+    feature: "2.3"
+    notes: >
+      demo-api queries demo-inventory for each SKU on checkout and snapshots Name
+      and UnitPrice onto OrderLine.
+
+  - id: REQ-007
+    statement: >
+      After checkout succeeds, remember the customer's email, empty the cart, tell
+      them they have 30 minutes to pay, and refresh stock counts immediately.
+    asked_by: Linh Tran (Product Owner)
+    asked_on: "2026-11-02"
+    source: Requirements review (2026-11-02)
+    status: accepted
+    feature: "3.1"
+    notes: >
+      Implemented in demo-web checkout handler; persists "shoplite.email" and
+      reloads both products and customer orders.
+
+  - id: REQ-008
+    statement: >
+      Let shoppers view their past and active orders by email with the newest
+      orders on top and a short 8-character order code that is easy to quote to support.
+    asked_by: Ha Pham (Customer Support Lead)
+    asked_on: "2026-11-02"
+    source: Requirements review (2026-11-02)
+    status: accepted
+    feature: "3.2"
+    notes: >
+      Case-insensitive email filter in demo-api OrderRepository; 8-char prefix
+      rendered across demo-web and demo-worker email subjects.
+
+  - id: REQ-009
+    statement: >
+      Shoppers should be able to pay a pending order directly from their order
+      list as long as it is still within the 30-minute payment window.
+    asked_by: Linh Tran (Product Owner)
+    asked_on: "2026-11-02"
+    source: Requirements review (2026-11-02)
+    status: accepted
+    feature: "3.3"
+    notes: >
+      Implemented via POST /api/orders/{id}/pay and the Pay action button in
+      demo-web; rejects expired windows with ORDER_EXPIRED.
+
+  - id: REQ-010
+    statement: >
+      Allow customers to cancel unpaid orders anytime, and allow cancelling paid
+      orders within 24 hours of payment with a full refund amount shown clearly and
+      stock returned to inventory right away.
+    asked_by: Ha Pham (Customer Support Lead)
+    asked_on: "2026-11-02"
+    source: Requirements review (2026-11-02)
+    status: accepted
+    feature: "3.4"
+    notes: >
+      Enforced via PaidCancellationWindow (24h) in demo-api; sets RefundDue = Total
+      for Paid cancellations and calls POST /api/stock/release.
+
+  - id: REQ-011
+    statement: >
+      Automatically expire unpaid orders after 30 minutes and put the reserved
+      items back on the shelf without manual intervention from operations.
+    asked_by: Minh Nguyen (Operations Lead)
+    asked_on: "2026-11-10"
+    source: Storefront UX walkthrough (2026-11-10)
+    status: accepted
+    feature: "3.5"
+    notes: >
+      Handled by demo-worker polling Pending orders every 15s and invoking
+      POST /api/orders/{id}/expire before sending notifications.
+
+  - id: REQ-012
+    statement: >
+      Send the customer a clear status message whenever an order is paid, cancelled
+      (mentioning the refund amount and 5-working-day refund timeline when applicable),
+      or expired, and never send duplicate emails for the same status.
+    asked_by: Ha Pham (Customer Support Lead)
+    asked_on: "2026-11-10"
+    source: Storefront UX walkthrough (2026-11-10)
+    status: accepted
+    feature: "4.1"
+    notes: >
+      Rendered by demo-worker templates into outbox.jsonl and deduplicated via
+      Order.NotifiedStatus in demo-api (also linked to feature 4.2).
+
+  - id: REQ-013
+    statement: >
+      Orders and stock levels must survive server restarts instead of resetting to
+      the initial seed data when we deploy or reboot services.
+    asked_by: Duc Le (Tech Lead)
+    asked_on: "2026-11-18"
+    source: Operations sync (2026-11-18)
+    status: accepted
+    feature: "5.2"
+    notes: >
+      In progress; migrating demo-api ConcurrentDictionary and demo-inventory
+      in-memory Maps to persistent relational database storage.
+
+  - id: REQ-014
+    statement: >
+      If a customer clicks Pay right at the 30-minute mark while the background
+      worker is expiring orders, which action should win and should we add a short
+      grace period before auto-expiring?
+    asked_by: Minh Nguyen (Operations Lead)
+    asked_on: "2026-11-18"
+    source: Operations sync (2026-11-18)
+    status: needs-clarification
+    feature: "3.3"
+    notes: >
+      Currently demo-api rejects Pay when age > 30m and rejects Expire when age < 30m,
+      so exact 30m allows either depending on arrival order. Needs PO sign-off on
+      strict inequality or worker grace buffer.
+
+  - id: REQ-015
+    statement: >
+      Customers entering a discount code in the cart are surprised when free
+      shipping disappears after checkout because the discount pushed their subtotal
+      below 500,000 VND. Should the cart calculate the discount live before checkout?
+    asked_by: Ha Pham (Customer Support Lead)
+    asked_on: "2026-11-25"
+    source: Stakeholder demo feedback (2026-11-25)
+    status: needs-clarification
+    feature: "2.2"
+    notes: >
+      demo-web currently labels cart shipping as "Shipping (before discount)" while
+      demo-api computes free shipping on Subtotal - Discount. Need decision on adding
+      a quote endpoint vs keeping warning copy.
+
+  - id: REQ-016
+    statement: >
+      Can a customer cancel just one item from a paid multi-item order and get a
+      partial refund instead of cancelling the entire order?
+    asked_by: Ha Pham (Customer Support Lead)
+    asked_on: "2026-11-25"
+    source: Stakeholder demo feedback (2026-11-25)
+    status: needs-clarification
+    feature: "3.4"
+    notes: >
+      Current cancellation and inventory release are whole-order only (keyed by
+      orderId). Needs confirmation on how partial cancellations interact with
+      VIP20 minimum subtotal and free-shipping thresholds.
+
+  - id: REQ-017
+    statement: >
+      Merchandising wants a way to add new SKUs, adjust prices, restock sold-out
+      items, and mark seasonal products inactive without asking engineering to edit
+      seed code and restart inventory-service.
+    asked_by: Trang Vo (Merchandising Manager)
+    asked_on: "2026-11-25"
+    source: Stakeholder demo feedback (2026-11-25)
+    status: new
+    feature: "1.4"
+    notes: >
+      Scoped to planned feature 1.4 (Admin Catalog Management API) in demo-inventory.
+
+  - id: REQ-018
+    statement: >
+      Deliver order confirmation, cancellation, and expiration notices to real
+      customer email inboxes via SMTP or a transactional email provider instead of
+      writing them to outbox.jsonl.
+    asked_by: Linh Tran (Product Owner)
+    asked_on: "2026-11-25"
+    source: Email from Product Owner
+    status: new
+    feature: "4.3"
+    notes: >
+      Scoped to planned feature 4.3 (Transactional Email Provider Integration) in
+      demo-worker.
+
+  - id: REQ-019
+    statement: >
+      Display a "low stock" warning on product cards whenever fewer than 6 units
+      remain so shoppers know an item might sell out soon.
+    asked_by: Linh Tran (Product Owner)
+    asked_on: "2026-10-20"
+    source: Email from Product Owner
+    status: merged
+    feature: "1.2"
+    notes: >
+      Duplicate of REQ-002 (5 or fewer units remaining triggers lowStock badge).
+      Merged into REQ-002 during requirements review (2026-11-02).
+
+  - id: REQ-020
+    statement: >
+      Let international shoppers switch storefront prices and checkout settlement
+      between VND, USD, and EUR using live exchange rates.
+    asked_by: Trang Vo (Merchandising Manager)
+    asked_on: "2026-11-10"
+    source: Storefront UX walkthrough (2026-11-10)
+    status: rejected
+    feature: null
+    notes: >
+      Out of scope for ShopLite; all catalog pricing, discount caps, shipping
+      thresholds, and notifications are strictly VND-only (BR-001).

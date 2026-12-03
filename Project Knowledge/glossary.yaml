@@ -1,0 +1,360 @@
+- term: ShopLite
+  definition: >
+    The 4-application demo e-commerce system comprising inventory-service,
+    orders-api, storefront-web, and notify-worker.
+  aliases:
+    - ShopLite demo
+    - ShopLite suite
+  repos:
+    - demo-inventory
+    - demo-api
+    - demo-web
+    - demo-worker
+  sources:
+    - demo-web/index.html:6
+    - demo-web/README.md:1-10
+    - demo-api/README.md:1-10
+    - demo-inventory/README.md:3-10
+    - demo-worker/README.md:3-10
+
+- term: SKU
+  definition: >
+    Stock-keeping unit string uniquely identifying a product across the catalog,
+    shopping cart, order lines, and stock reservations.
+  aliases:
+    - sku
+    - Product ID
+  repos:
+    - demo-inventory
+    - demo-api
+    - demo-web
+  sources:
+    - demo-inventory/src/catalog.ts:2
+    - demo-api/Models/Order.cs:13
+    - demo-web/src/api.ts:5
+
+- term: Product
+  definition: >
+    A sellable catalog item stored in inventory-service with sku, name, unit
+    price in VND, unreserved stock count, and active flag.
+  aliases:
+    - ProductView
+    - ProductDto
+  repos:
+    - demo-inventory
+    - demo-api
+    - demo-web
+  sources:
+    - demo-inventory/src/catalog.ts:1-10
+    - demo-inventory/src/inventory.ts:28-30
+    - demo-api/Services/InventoryClient.cs:6
+    - demo-web/src/api.ts:4-11
+
+- term: Inactive Product
+  definition: >
+    A discontinued catalog product with active set to false; hidden from default
+    product listings unless includeInactive=true and blocked from checkout or
+    stock reservation.
+  aliases:
+    - discontinued
+    - INACTIVE_PRODUCT
+  repos:
+    - demo-inventory
+    - demo-api
+  sources:
+    - demo-inventory/src/catalog.ts:8-9
+    - demo-inventory/src/catalog.ts:18
+    - demo-inventory/README.md:22
+    - demo-api/Services/OrderService.cs:49-65
+
+- term: Available Stock
+  definition: >
+    Number of unreserved units currently on hand for a SKU; decremented
+    atomically on reservation and incremented on release.
+  aliases:
+    - stock
+    - shelf
+  repos:
+    - demo-inventory
+    - demo-web
+  sources:
+    - demo-inventory/src/catalog.ts:6-7
+    - demo-inventory/src/inventory.ts:79
+    - demo-inventory/src/inventory.ts:90
+    - demo-web/src/main.ts:32-36
+
+- term: Low Stock
+  definition: >
+    Derived product state indicating unreserved stock is at or below
+    LOW_STOCK_THRESHOLD (5 units), rendered in the storefront as "Only {stock} left".
+  aliases:
+    - lowStock
+    - LOW_STOCK_THRESHOLD
+  repos:
+    - demo-inventory
+    - demo-web
+  sources:
+    - demo-inventory/src/inventory.ts:3-4
+    - demo-inventory/src/inventory.ts:28-30
+    - demo-inventory/src/inventory.ts:103-105
+    - demo-web/src/api.ts:10
+    - demo-web/src/main.ts:32
+
+- term: Stock Reservation
+  definition: >
+    An order-scoped hold on one or more SKUs in inventory-service keyed by
+    orderId; created atomically and idempotently when an order is placed and
+    removed when released.
+  aliases:
+    - Reservation
+    - ReservationItem
+    - reserve
+    - release
+  repos:
+    - demo-inventory
+    - demo-api
+  sources:
+    - demo-inventory/src/inventory.ts:6-15
+    - demo-inventory/src/inventory.ts:58-100
+    - demo-api/Services/InventoryClient.cs:30-55
+
+- term: Cart
+  definition: >
+    Client-side collection of CartLine items ({ product, quantity }) stored in
+    browser localStorage under "shoplite.cart", enforcing up to 10 distinct SKUs,
+    20 units per SKU, and available stock limits.
+  aliases:
+    - CartLine
+    - shoplite.cart
+  repos:
+    - demo-web
+  sources:
+    - demo-web/src/cart.ts:4-17
+    - demo-web/src/cart.ts:42-68
+
+- term: Order
+  definition: >
+    Aggregate root owned by orders-api representing a customer purchase with a
+    Guid id, customerEmail, snapshotted lines, pricing breakdown, status,
+    notification state, and lifecycle timestamps.
+  aliases:
+    - NewOrder
+    - CreateOrderRequest
+  repos:
+    - demo-api
+    - demo-web
+    - demo-worker
+  sources:
+    - demo-api/Models/Order.cs:20-43
+    - demo-api/Models/Requests.cs:3-5
+    - demo-web/src/api.ts:23-42
+    - demo-worker/notify_worker/jobs.py:18-45
+
+- term: Order Line
+  definition: >
+    Immutable snapshot of a purchased product on an order containing sku,
+    product name, quantity, authoritative unitPrice at checkout, and computed
+    lineTotal (unitPrice * quantity).
+  aliases:
+    - OrderLine
+    - lines
+    - items
+  repos:
+    - demo-api
+    - demo-web
+    - demo-inventory
+  sources:
+    - demo-api/Models/Order.cs:11-18
+    - demo-api/Services/InventoryClient.cs:35
+    - demo-web/src/api.ts:15-21
+    - demo-inventory/src/inventory.ts:6-9
+
+- term: Order Status
+  definition: >
+    PascalCase lifecycle state of an order: Pending (initial, awaiting payment),
+    Paid (payment received), Cancelled (terminal, customer cancelled), or
+    Expired (terminal, unpaid past payment window).
+  aliases:
+    - OrderStatus
+    - Pending
+    - Paid
+    - Cancelled
+    - Expired
+  repos:
+    - demo-api
+    - demo-web
+    - demo-worker
+  sources:
+    - demo-api/Models/Order.cs:3-9
+    - demo-web/src/api.ts:13
+    - demo-worker/notify_worker/templates.py:11-21
+
+- term: Short Order ID
+  definition: >
+    Human-friendly 8-character prefix of an order Guid (id.slice(0, 8) /
+    id[:8]) shown in storefront order cards, status messages, and email subjects.
+  aliases:
+    - short_id
+  repos:
+    - demo-web
+    - demo-worker
+  sources:
+    - demo-web/src/main.ts:72
+    - demo-web/src/main.ts:149
+    - demo-worker/notify_worker/templates.py:7
+    - demo-worker/notify_worker/templates.py:12,15,20
+
+- term: VND
+  definition: >
+    Vietnamese Dong, the sole monetary currency used across catalog unit prices,
+    discounts, shipping fees, order totals, refund amounts, and notification emails.
+  aliases:
+    - vi-VN
+    - format_vnd
+  repos:
+    - demo-inventory
+    - demo-api
+    - demo-web
+    - demo-worker
+  sources:
+    - demo-inventory/src/catalog.ts:4-5
+    - demo-api/Services/PricingService.cs:5
+    - demo-web/src/format.ts:1-3
+    - demo-worker/notify_worker/templates.py:1-2
+
+- term: Discount Code
+  definition: >
+    Optional promotional code applied during order pricing (normalized uppercase):
+    SAVE10 (10% off subtotal, max 100,000 VND) or VIP20 (20% off subtotal, max
+    300,000 VND, requires subtotal >= 1,000,000 VND).
+  aliases:
+    - discountCode
+    - SAVE10
+    - VIP20
+  repos:
+    - demo-api
+    - demo-web
+  sources:
+    - demo-api/Services/PricingService.cs:13-19
+    - demo-api/Services/OrderService.cs:45
+    - demo-web/index.html:23
+    - demo-web/src/api.ts:27
+    - demo-web/src/api.ts:41
+
+- term: Shipping Fee
+  definition: >
+    Standard delivery charge of 30,000 VND waived to 0 VND when the post-discount
+    order subtotal (Subtotal - Discount) is at least 500,000 VND; the storefront
+    shows a pre-discount estimate while orders-api is authoritative.
+  aliases:
+    - shippingFee
+    - StandardShippingFee
+    - FreeShippingThreshold
+    - FREE_SHIPPING_THRESHOLD
+  repos:
+    - demo-api
+    - demo-web
+  sources:
+    - demo-api/Services/PricingService.cs:8-9
+    - demo-api/Services/PricingService.cs:26-29
+    - demo-web/src/cart.ts:6-7
+    - demo-web/src/cart.ts:36-39
+    - demo-web/src/main.ts:58
+
+- term: Payment Window
+  definition: >
+    The 30-minute time-to-live (PendingTimeToLive / PENDING_TTL_MINUTES) from
+    order creation within which a Pending order can be paid before becoming
+    eligible for automatic expiration.
+  aliases:
+    - PendingTimeToLive
+    - PENDING_TTL_MINUTES
+  repos:
+    - demo-api
+    - demo-web
+    - demo-worker
+  sources:
+    - demo-api/Services/OrderService.cs:12-13
+    - demo-api/Services/OrderService.cs:88-91
+    - demo-api/Services/OrderService.cs:131-134
+    - demo-web/src/main.ts:140-149
+    - demo-worker/notify_worker/config.py:9-11
+
+- term: Paid Cancellation Window
+  definition: >
+    The 24-hour window after PaidAt during which a customer may still cancel a
+    Paid order and receive a full refund.
+  aliases:
+    - PaidCancellationWindow
+  repos:
+    - demo-api
+  sources:
+    - demo-api/Services/OrderService.cs:15-16
+    - demo-api/Services/OrderService.cs:106-109
+
+- term: Refund Due
+  definition: >
+    Monetary amount (in VND) owed back to the customer when a Paid order is
+    cancelled within the 24-hour window (set equal to order.Total; 0 for
+    cancelled Pending orders), promised within 5 working days in notification emails.
+  aliases:
+    - refundDue
+    - Refund due
+  repos:
+    - demo-api
+    - demo-web
+    - demo-worker
+  sources:
+    - demo-api/Models/Order.cs:33
+    - demo-api/Services/OrderService.cs:110
+    - demo-web/src/main.ts:75
+    - demo-worker/notify_worker/templates.py:14-18
+
+- term: Notification Tracking
+  definition: >
+    Mechanism using Order.NotifiedStatus (initially null) to identify non-Pending
+    orders whose current Status has not yet been communicated to the customer
+    and prevent duplicate notifications once acknowledged.
+  aliases:
+    - NotifiedStatus
+    - pending-notifications
+  repos:
+    - demo-api
+    - demo-worker
+  sources:
+    - demo-api/Models/Order.cs:37-38
+    - demo-api/Services/OrderService.cs:144-155
+    - demo-worker/notify_worker/jobs.py:35-45
+
+- term: Notification Outbox
+  definition: >
+    Local UTF-8 JSONL file (OUTBOX_PATH, default outbox.jsonl) where
+    notify-worker appends rendered customer status emails (sentAt, orderId,
+    status, to, subject, body) in place of an external email service.
+  aliases:
+    - OUTBOX_PATH
+    - outbox.jsonl
+  repos:
+    - demo-worker
+  sources:
+    - demo-worker/notify_worker/outbox.py:5-14
+    - demo-worker/notify_worker/config.py:12
+    - demo-worker/README.md:20
+
+- term: Order Line Limits
+  definition: >
+    Business bounds restricting every order and cart to 1-10 distinct SKUs
+    (MaxLinesPerOrder / MAX_LINES) and 1-20 units per SKU (MaxQuantityPerLine /
+    MAX_QUANTITY_PER_LINE) with no duplicate SKUs.
+  aliases:
+    - MaxLinesPerOrder
+    - MAX_LINES
+    - MaxQuantityPerLine
+    - MAX_QUANTITY_PER_LINE
+  repos:
+    - demo-api
+    - demo-web
+  sources:
+    - demo-api/Services/OrderService.cs:157-182
+    - demo-web/src/cart.ts:4-5
+    - demo-web/src/cart.ts:42-51

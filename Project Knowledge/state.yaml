@@ -1,0 +1,13 @@
+repos:
+  demo-api:
+    commit: 7cc70bf9fa4a54bdc51707432f569d2148a8081f
+    scanned_at: "2026-12-03T04:09:02Z"
+  demo-inventory:
+    commit: 2eeeb37eb15f4efdee7715d6281037d70c8d2fce
+    scanned_at: "2026-12-03T04:09:02Z"
+  demo-web:
+    commit: 2f8b7dec7ca08805a165c79a579c5cf370f0f3aa
+    scanned_at: "2026-12-03T04:09:02Z"
+  demo-worker:
+    commit: 7f7eb33d966051ef2715dc9319712e3335914839
+    scanned_at: "2026-12-03T04:09:02Z"

@@ -1,0 +1,303 @@
+features:
+  - id: "1.1"
+    title: Product Catalog Browsing
+    group: Catalog & Inventory
+    slug: product-catalog-browsing
+    status: done
+    summary: >
+      Serves seeded active apparel and accessory products in VND from
+      inventory-service (with optional ?includeInactive=true and per-SKU lookup)
+      and renders them as interactive product cards in storefront-web.
+    repos:
+      - demo-inventory
+      - demo-web
+    sources:
+      - demo-inventory/src/catalog.ts:12-19
+      - demo-inventory/src/app.ts:31-43
+      - demo-web/src/api.ts:67
+      - demo-web/src/main.ts:29-40
+
+  - id: "1.2"
+    title: Low-Stock & Out-of-Stock Signaling
+    group: Catalog & Inventory
+    slug: low-stock-signaling
+    status: done
+    summary: >
+      Computes lowStock dynamically when unreserved stock is <= 5 units and
+      renders distinct stock badges ("In stock", "Only {stock} left", or
+      "Out of stock" with Add disabled) in the storefront.
+    repos:
+      - demo-inventory
+      - demo-web
+    sources:
+      - demo-inventory/src/inventory.ts:3-4
+      - demo-inventory/src/inventory.ts:28-30
+      - demo-inventory/src/inventory.ts:103-105
+      - demo-web/src/main.ts:32-36
+
+  - id: "1.3"
+    title: Atomic & Idempotent Stock Reservation
+    group: Catalog & Inventory
+    slug: stock-reservation-and-release
+    status: done
+    summary: >
+      Reserves multi-SKU order lines all-or-nothing keyed by orderId (aggregating
+      duplicate SKUs, rejecting inactive or under-stocked items, and returning the
+      existing reservation on retry) and restores stock on release.
+    repos:
+      - demo-inventory
+      - demo-api
+    sources:
+      - demo-inventory/src/inventory.ts:53-100
+      - demo-inventory/src/app.ts:45-62
+      - demo-api/Services/InventoryClient.cs:30-55
+
+  - id: "1.4"
+    title: Admin Catalog Management API
+    group: Catalog & Inventory
+    slug: admin-catalog-management
+    status: planned
+    summary: >
+      Add CRUD and restock endpoints to inventory-service so operators can add
+      SKUs, update VND prices, restock inventory, and toggle active/discontinued
+      status without restarting the service.
+    repos:
+      - demo-inventory
+    sources:
+      - demo-inventory/src/inventory.ts:32-101
+      - demo-inventory/src/catalog.ts:12-19
+
+  - id: "2.1"
+    title: Persistent Shopping Cart & Guardrails
+    group: Shopping Cart & Pricing
+    slug: persistent-shopping-cart
+    status: done
+    summary: >
+      Client-side shopping cart persisted to browser localStorage ("shoplite.cart")
+      allowing add/remove actions while enforcing max 10 distinct SKUs, max 20
+      units per SKU, and available stock caps.
+    repos:
+      - demo-web
+    sources:
+      - demo-web/src/cart.ts:4-26
+      - demo-web/src/cart.ts:42-68
+      - demo-web/src/main.ts:97-112
+
+  - id: "2.2"
+    title: Pricing, Discount Codes & Free Shipping
+    group: Shopping Cart & Pricing
+    slug: pricing-discounts-and-shipping
+    status: done
+    summary: >
+      Calculates authoritative VND subtotals, discount codes (SAVE10: 10% up to
+      100,000 VND; VIP20: 20% up to 300,000 VND on subtotals >= 1,000,000 VND),
+      and shipping (30,000 VND, free when post-discount subtotal >= 500,000 VND),
+      with a pre-discount shipping estimate shown in the cart.
+    repos:
+      - demo-api
+      - demo-web
+    sources:
+      - demo-api/Services/PricingService.cs:5-49
+      - demo-web/src/cart.ts:6-7
+      - demo-web/src/cart.ts:36-39
+      - demo-web/src/main.ts:57-58
+
+  - id: "2.3"
+    title: Authoritative Catalog Snapshot on Checkout
+    group: Shopping Cart & Pricing
+    slug: catalog-snapshot-on-checkout
+    status: done
+    summary: >
+      Fetches each requested SKU from inventory-service during order creation to
+      reject unknown or inactive products and freeze product Name and UnitPrice on
+      each OrderLine against future catalog edits.
+    repos:
+      - demo-api
+      - demo-inventory
+    sources:
+      - demo-api/Services/OrderService.cs:49-65
+      - demo-api/Services/InventoryClient.cs:19-28
+      - demo-inventory/src/app.ts:36-43
+
+  - id: "3.1"
+    title: End-to-End Order Placement & Checkout
+    group: Order Lifecycle
+    slug: order-placement-and-checkout
+    status: done
+    summary: >
+      Validates customer email, line counts, quantities, and non-duplicate SKUs;
+      reserves stock via inventory-service; creates a Pending order in orders-api;
+      persists customer email, clears cart, and refreshes catalog/orders in the UI.
+    repos:
+      - demo-web
+      - demo-api
+      - demo-inventory
+    sources:
+      - demo-web/src/main.ts:133-154
+      - demo-api/Controllers/OrdersController.cs:22-27
+      - demo-api/Services/OrderService.cs:37-79
+      - demo-inventory/src/app.ts:45-53
+
+  - id: "3.2"
+    title: Customer Order History & Filtering
+    group: Order Lifecycle
+    slug: customer-order-history
+    status: done
+    summary: >
+      Lists orders filtered by case-insensitive customer email and/or status
+      (newest first), restores saved customer email on storefront load, and renders
+      order status, 8-char short ID, line summary, pricing breakdown, and refundDue.
+    repos:
+      - demo-web
+      - demo-api
+    sources:
+      - demo-api/Controllers/OrdersController.cs:15-20
+      - demo-api/Data/OrderRepository.cs:15-27
+      - demo-web/src/main.ts:61-81
+      - demo-web/src/main.ts:156-162
+
+  - id: "3.3"
+    title: Order Payment Within 30-Minute Window
+    group: Order Lifecycle
+    slug: order-payment
+    status: done
+    summary: >
+      Transitions a Pending order to Paid via POST /api/orders/{id}/pay within the
+      30-minute payment window, recording PaidAt and exposing the Pay action button
+      in storefront-web.
+    repos:
+      - demo-web
+      - demo-api
+    sources:
+      - demo-api/Controllers/OrdersController.cs:29-30
+      - demo-api/Services/OrderService.cs:12-13
+      - demo-api/Services/OrderService.cs:81-96
+      - demo-web/src/main.ts:69
+      - demo-web/src/main.ts:76
+      - demo-web/src/main.ts:117-119
+
+  - id: "3.4"
+    title: Order Cancellation, Stock Release & Refund Tracking
+    group: Order Lifecycle
+    slug: order-cancellation-and-refunds
+    status: done
+    summary: >
+      Allows customers to cancel Pending orders anytime (RefundDue = 0) or Paid
+      orders within 24 hours of PaidAt (RefundDue = Total), releasing reserved
+      stock back to inventory-service and displaying Refund due in the UI.
+    repos:
+      - demo-web
+      - demo-api
+      - demo-inventory
+    sources:
+      - demo-api/Controllers/OrdersController.cs:32-33
+      - demo-api/Services/OrderService.cs:15-16
+      - demo-api/Services/OrderService.cs:98-121
+      - demo-inventory/src/app.ts:55-62
+      - demo-web/src/main.ts:75-77
+      - demo-web/src/main.ts:120-123
+
+  - id: "3.5"
+    title: Automated Unpaid Order Expiration
+    group: Order Lifecycle
+    slug: automated-order-expiration
+    status: done
+    summary: >
+      Polls Pending orders every cycle, expires those at or past the 30-minute TTL
+      (gracefully skipping HTTP 409 races), releases held stock in
+      inventory-service, and emits expiration notifications in the same cycle.
+    repos:
+      - demo-worker
+      - demo-api
+      - demo-inventory
+    sources:
+      - demo-worker/notify_worker/jobs.py:18-32
+      - demo-worker/notify_worker/jobs.py:48-52
+      - demo-api/Controllers/OrdersController.cs:35-38
+      - demo-api/Services/OrderService.cs:124-141
+      - demo-inventory/src/app.ts:55-62
+
+  - id: "4.1"
+    title: Customer Status Email Templates & JSONL Outbox
+    group: Customer Notifications
+    slug: notification-templates-and-outbox
+    status: done
+    summary: >
+      Renders VND-formatted email notifications for Paid (confirmation), Cancelled
+      (with refund amount and 5-working-day SLA if refundDue > 0), and Expired
+      (30-minute release notice) orders and appends them to outbox.jsonl.
+    repos:
+      - demo-worker
+      - demo-api
+    sources:
+      - demo-worker/notify_worker/templates.py:1-25
+      - demo-worker/notify_worker/outbox.py:5-14
+      - demo-api/Controllers/OrdersController.cs:40-41
+
+  - id: "4.2"
+    title: Notification Delivery Tracking & Idempotency
+    group: Customer Notifications
+    slug: notification-tracking
+    status: done
+    summary: >
+      Tracks NotifiedStatus per order in orders-api so notify-worker fetches only
+      unnotified non-Pending transitions via pending-notifications and marks each
+      order notified after emitting its outbox record.
+    repos:
+      - demo-worker
+      - demo-api
+    sources:
+      - demo-api/Models/Order.cs:37-38
+      - demo-api/Services/OrderService.cs:144-155
+      - demo-api/Controllers/OrdersController.cs:40-44
+      - demo-worker/notify_worker/jobs.py:35-45
+
+  - id: "4.3"
+    title: Transactional Email Provider Integration
+    group: Customer Notifications
+    slug: transactional-email-provider
+    status: planned
+    summary: >
+      Replace the local outbox.jsonl stand-in in notify-worker with an SMTP or
+      transactional email API adapter so customers receive real status emails.
+    repos:
+      - demo-worker
+    sources:
+      - demo-worker/README.md:20
+      - demo-worker/notify_worker/outbox.py:5-14
+
+  - id: "5.1"
+    title: Health Probes & Fault-Tolerant Worker Retries
+    group: Platform & Operations
+    slug: health-probes-and-retries
+    status: done
+    summary: >
+      Exposes /health readiness endpoints on inventory-service and orders-api,
+      supports --once and continuous polling in notify-worker, survives cycle
+      errors, and retries 5xx/network failures with linear backoff.
+    repos:
+      - demo-api
+      - demo-inventory
+      - demo-worker
+    sources:
+      - demo-api/Program.cs:43
+      - demo-inventory/src/app.ts:27-29
+      - demo-worker/notify_worker/__main__.py:14-35
+      - demo-worker/notify_worker/client.py:20-61
+
+  - id: "5.2"
+    title: Persistent Relational Database Storage
+    group: Platform & Operations
+    slug: persistent-database-storage
+    status: in-progress
+    summary: >
+      Migrate orders-api (ConcurrentDictionary) and inventory-service (in-memory
+      Maps) from volatile in-memory storage to durable database persistence so
+      orders, stock levels, and reservations survive service restarts.
+    repos:
+      - demo-api
+      - demo-inventory
+    sources:
+      - demo-api/Data/OrderRepository.cs:6-13
+      - demo-api/README.md:12
+      - demo-inventory/src/inventory.ts:33-34
