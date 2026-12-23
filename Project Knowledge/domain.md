@@ -78,7 +78,7 @@ sequenceDiagram
 3. **Authoritative checkout snapshot**: `demo-api` never trusts client prices; it fetches `Name` and `UnitPrice` directly from `demo-inventory` at order creation and stores them on `OrderLine` (`demo-api/Services/OrderService.cs:49-65`).
 4. **Stock always returns on non-fulfilled termination**: Transitioning an order to `Cancelled` (from `Pending` or `Paid`) or `Expired` (from `Pending`) releases its reservation in `demo-inventory` (`demo-api/Services/OrderService.cs:116`, `demo-api/Services/OrderService.cs:136`).
 5. **Terminal states are immutable**: `Cancelled` and `Expired` orders cannot transition to any other status (`demo-api/Services/OrderService.cs:84-87`, `demo-api/Services/OrderService.cs:112-113`, `demo-api/Services/OrderService.cs:127-130`).
-6. **At-most-once notification per status**: `Order.NotifiedStatus` prevents re-sending duplicate emails for the same status across polling cycles (`demo-api/Services/OrderService.cs:144-155`, `demo-worker/notify_worker/jobs.py:35-45`).
+6. **At-least-once notification per status (with deduplication)**: `notify-worker` appends to `outbox.jsonl` before calling `POST /api/orders/{id}/notified`, and `Order.NotifiedStatus` prevents duplicate emails once acknowledged across polling cycles (`demo-api/Services/OrderService.cs:144-155`, `demo-worker/notify_worker/jobs.py:35-45`).
 
 ## Cross-Cutting Business Rules
 

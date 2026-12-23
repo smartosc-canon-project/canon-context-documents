@@ -8,7 +8,7 @@ This specification defines the cross-application architecture of **ShopLite**, a
 
 | Repo Name (Canonical ID) | Logical Service / Package | Tech Stack | Default Port / Runtime | Primary Responsibility |
 | :--- | :--- | :--- | :--- | :--- |
-| `demo-inventory` | `inventory-service` | TypeScript 5.6 / Node.js ESM / Express 4 | `:4001` (`PORT`) | Product catalog in VND, dynamic `lowStock` signaling, atomic & idempotent `Stock Reservation` and release (`demo-inventory/src/server.ts:5-10`, `demo-inventory/src/inventory.ts:32-105`). |
+| `demo-inventory` | `inventory-service` | TypeScript 5.6 / Node.js ESM / Express 4 | `:4002` (`PORT`) | Product catalog in VND, dynamic `lowStock` signaling, atomic & idempotent `Stock Reservation` and release (`demo-inventory/src/server.ts:5-10`, `demo-inventory/src/inventory.ts:32-105`). |
 | `demo-api` | `orders-api` (`OrdersApi`) | C# / ASP.NET Core 8 (`net8.0`) | `:5080` | `Order` validation, authoritative catalog snapshot, VND pricing (`SAVE10`, `VIP20`, shipping), `OrderStatus` lifecycle, `RefundDue`, and `NotifiedStatus` tracking (`demo-api/Controllers/OrdersController.cs:15-44`, `demo-api/Services/OrderService.cs:12-182`). |
 | `demo-web` | `storefront-web` | TypeScript 5.6 / Vite 5 / Vanilla DOM | Static SPA | Customer storefront: product browsing, `localStorage` `Cart` with mirrored limits, checkout, order history lookup, Pay, and Cancel (`demo-web/index.html:8-33`, `demo-web/src/main.ts:29-162`). |
 | `demo-worker` | `notify-worker` (`notify_worker`) | Python 3.11+ (stdlib only) | CLI poller (`15s` / `--once`) | Background unpaid order expiration (`30m` TTL) and customer status email rendering to `outbox.jsonl` (`demo-worker/notify_worker/__main__.py:14-35`, `demo-worker/notify_worker/jobs.py:18-52`). |
@@ -24,7 +24,7 @@ flowchart LR
     end
 
     subgraph Services["Backend HTTP Services"]
-        Inv["demo-inventory (inventory-service :4001)"]
+        Inv["demo-inventory (inventory-service :4002)"]
         API["demo-api (orders-api :5080)"]
     end
 
@@ -42,7 +42,7 @@ flowchart LR
     Web -->|"HTTP/JSON: GET /api/products"| Inv
     Web -->|"HTTP/JSON: orders, pay, cancel"| API
     API -->|"HTTP/JSON (5s): product snapshot, reserve, release"| Inv
-    Worker -->|"HTTP/JSON polling (10s, 3 retries): expire, notifications"| API
+    Worker -->|"HTTP/JSON polling (10s, up to 3 attempts): expire, notifications"| API
     Worker -->|"UTF-8 File Append"| Outbox
     Inv <--> InvMem
     API <--> OrderMem
@@ -150,7 +150,7 @@ sequenceDiagram
 | `demo-inventory` | `Product` (`sku`, `name`, `price`, `stock`, `active`), `Reservation` (`orderId`, `items`, `createdAt`) | `in-memory-inventory-store`: JS `Map<string, Product>` & `Map<string, Reservation>` (`demo-inventory/src/inventory.ts:33-38`) | Sole authority for catalog prices, active status, and `Available Stock`. All-or-nothing reservation and idempotent retries keyed by `orderId` (`demo-inventory/src/inventory.ts:53-88`). |
 | `demo-api` | `Order`, snapshotted `OrderLine`, pricing breakdown, `Status`, `RefundDue`, `NotifiedStatus`, timestamps | `in-memory-order-store`: singleton `ConcurrentDictionary<Guid, Order>` (`demo-api/Data/OrderRepository.cs:6-13`) | Sole authority for order totals (`BR-005`–`BR-007`), lifecycle transitions (`BR-008`–`BR-011`), and notification deduplication (`demo-api/Services/OrderService.cs:144-155`). |
 | `demo-web` | `Cart` (`Map<string, CartLine>`), last customer email | `browser-local-storage`: `"shoplite.cart"`, `"shoplite.email"` (`demo-web/src/cart.ts:14`, `demo-web/src/main.ts:15`) | Advisory UX state only. Mirrors `BR-004` line limits and pre-discount shipping estimate (`BR-007`); never authoritative for pricing or stock. |
-| `demo-worker` | Emitted email audit log | `local-jsonl-outbox`: UTF-8 JSONL file at `OUTBOX_PATH` (`outbox.jsonl`) (`demo-worker/notify_worker/outbox.py:5-14`) | Stateless across cycles; relies on `demo-api`'s `NotifiedStatus` to prevent duplicate emails (`BR-012`). |
+| `demo-worker` | Emitted email audit log | `local-jsonl-outbox`: UTF-8 JSONL file at `OUTBOX_PATH` (`outbox.jsonl`) (`demo-worker/notify_worker/outbox.py:5-14`) | Stateless across cycles; appends to outbox before calling `/notified` (at-least-once delivery with `NotifiedStatus` deduplication, `BR-012`). |
 
 > **Volatile Storage Limitation (`BR-014`)**: Both `demo-api` and `demo-inventory` hold state exclusively in process memory (`demo-api/README.md:12`, `demo-inventory/src/inventory.ts:33-38`). Restarting either service resets stock to the 6 seeded SKUs and discards all orders and reservations. Durable relational storage is in progress under Feature `5.2` (`REQ-013`, see `spec-03-planned-features-spec.md`).
 
@@ -165,9 +165,9 @@ sequenceDiagram
 
 | Caller -> Callee | Client Implementation | Timeout | Retry Policy | Error Handling |
 | :--- | :--- | :--- | :--- | :--- |
-| `demo-api` -> `demo-inventory` | Typed `HttpClient` (`InventoryClient`, `demo-api/Program.cs:16-20`, `demo-api/Services/InventoryClient.cs:10-56`) | `5s` | None in `InventoryClient`; `demo-inventory` `POST /api/stock/reserve` is idempotent per `orderId` (`demo-inventory/src/inventory.ts:58-60`) | Maps failed reservation to `BusinessRuleException` (`RESERVATION_FAILED`, `409`); missing SKU to `UNKNOWN_SKU` (`404`). |
+| `demo-api` -> `demo-inventory` | Typed `HttpClient` (`InventoryClient`, `demo-api/Program.cs:16-20`, `demo-api/Services/InventoryClient.cs:10-56`) | `5s` | None in `InventoryClient`; `demo-inventory` `POST /api/stock/reserve` is idempotent per `orderId` (`demo-inventory/src/inventory.ts:58-60`) | Passes through upstream `409` reservation `code` (e.g., `INSUFFICIENT_STOCK`) with `RESERVATION_FAILED` fallback (`409`); maps missing/inactive SKU on checkout snapshot to `UNKNOWN_SKU`/`INACTIVE_PRODUCT` (`400`). |
 | `demo-web` -> `demo-inventory` / `demo-api` | Browser `fetch` wrapper `request<T>` (`demo-web/src/api.ts:55-65`) | Browser default | None | Maps non-2xx responses to `ApiError(message, code, status)` and renders `{message} ({code})` or connectivity hint in `#message` (`demo-web/src/main.ts:19-27`). |
-| `demo-worker` -> `demo-api` | Python stdlib `urllib.request` in `OrdersClient` (`demo-worker/notify_worker/client.py:17-61`) | `10s` | `HTTP_RETRIES` (default `3`) with linear backoff (`backoff_seconds * attempt`) on 5xx, timeouts, and network errors; fail-fast on 4xx | `expire_pending_orders` treats `409` as a benign race and skips the order (`demo-worker/notify_worker/jobs.py:27-31`); main loop logs and survives cycle errors without exiting (`demo-worker/notify_worker/__main__.py:26-35`). |
+| `demo-worker` -> `demo-api` | Python stdlib `urllib.request` in `OrdersClient` (`demo-worker/notify_worker/client.py:17-61`) | `10s` | `HTTP_RETRIES` (default `3` total attempts: 1 initial + 2 retries) with linear backoff (`backoff_seconds * attempt`) on 5xx, timeouts, and network errors; fail-fast on 4xx | `expire_pending_orders` treats `409` as a benign race and skips the order (`demo-worker/notify_worker/jobs.py:27-31`); main loop logs and survives cycle errors without exiting (`demo-worker/notify_worker/__main__.py:26-35`). |
 
 ## 7. Timestamp, Timezone & Boundary Handling
 
@@ -175,7 +175,7 @@ sequenceDiagram
   - `demo-api` injects `TimeProvider` for deterministic UTC timestamps (`CreatedAt`, `PaidAt`, `ClosedAt`) (`demo-api/Services/OrderService.cs:12-16`).
   - `demo-inventory` stores `Reservation.createdAt` as an ISO-8601 UTC string (`demo-inventory/src/inventory.ts:79-87`).
   - `demo-worker` records `sentAt` as a UTC ISO-8601 timestamp in `outbox.jsonl` (`demo-worker/notify_worker/outbox.py:11-14`).
-- **.NET Fractional Second Truncation in Python**: ASP.NET Core (`System.Text.Json`) serializes `DateTimeOffset` with up to 7 fractional second digits (e.g., `2026-11-10T12:00:00.1234567Z`), which exceeds Python's 6-digit microsecond precision. `demo-worker`'s `parse_timestamp` strips the trailing `'Z'`, truncates 7-digit fractional seconds to 6 digits before calling `datetime.fromisoformat`, and forces UTC tzinfo (`demo-worker/notify_worker/jobs.py:11-15`).
+- **.NET Fractional Second Truncation in Python**: ASP.NET Core (`System.Text.Json`) serializes `DateTimeOffset` with up to 7 fractional second digits (e.g., `2026-11-10T12:00:00.1234567Z`), which exceeds Python's 6-digit microsecond precision. `demo-worker`'s `parse_timestamp` normalizes trailing `'Z'` to UTC, truncates 7-digit fractional seconds to 6 digits before calling `datetime.fromisoformat`, and converts aware timestamps via `.astimezone(timezone.utc)` (or attaches UTC if naive) (`demo-worker/notify_worker/jobs.py:11-16`).
 - **Exact 30-Minute Boundary Edge Case (`BR-008`, `BR-009`, `REQ-014`)**: `OrderService.Pay` rejects payment only when `Now - CreatedAt > 30m` (`demo-api/Services/OrderService.cs:88-91`), whereas `OrderService.ExpireAsync` rejects expiration only when `Now - CreatedAt < 30m` (`demo-api/Services/OrderService.cs:131-134`). Consequently, at exact elapsed age `30m`, both payment and expiration are permitted and the first request to mutate the order wins; formal resolution is tracked in `REQ-014` (see `spec-03-planned-features-spec.md`).
 
 ## 8. Operational Health Checks & Configuration (Feature `5.1`)
@@ -188,9 +188,9 @@ sequenceDiagram
 
 | App | Variable / Setting | Default | Purpose |
 | :--- | :--- | :--- | :--- |
-| `demo-inventory` | `PORT` | `4001` | HTTP listen port (`demo-inventory/src/server.ts:5-10`). |
-| `demo-api` | `appsettings.json` Inventory URL | `http://localhost:4001/` | Base URL for `InventoryClient` (`demo-api/appsettings.json:9-11`, `demo-api/Program.cs:16-20`). |
-| `demo-web` | `VITE_INVENTORY_API` | `http://localhost:4001` | Base URL for catalog calls (`demo-web/src/api.ts:1`, `demo-web/.env.example:1`). |
+| `demo-inventory` | `PORT` | `4002` | HTTP listen port (`demo-inventory/src/server.ts:5-10`). |
+| `demo-api` | `appsettings.json` Inventory URL | `http://localhost:4002/` | Base URL for `InventoryClient` (`demo-api/appsettings.json:9-11`, `demo-api/Program.cs:16-20`). |
+| `demo-web` | `VITE_INVENTORY_API` | `http://localhost:4002` | Base URL for catalog calls (`demo-web/src/api.ts:1`, `demo-web/.env.example:1`). |
 | `demo-web` | `VITE_ORDERS_API` | `http://localhost:5080` | Base URL for order calls (`demo-web/src/api.ts:2`, `demo-web/.env.example:2`). |
 | `demo-worker` | `ORDERS_API_URL` | `http://localhost:5080` | Target `orders-api` base URL (`demo-worker/notify_worker/config.py:7`). |
 | `demo-worker` | `POLL_SECONDS` | `15` | Delay between continuous polling cycles (`demo-worker/notify_worker/config.py:8`). |

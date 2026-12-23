@@ -12,7 +12,7 @@ All HTTP APIs and file-based records in **ShopLite** follow these canonical conv
 
 ## 2. `demo-inventory` (`inventory-service`) HTTP API
 
-Base URL default: `http://localhost:4001` (`demo-inventory/src/server.ts:5-10`).
+Base URL default: `http://localhost:4002` (`demo-inventory/src/server.ts:5-10`).
 
 ### 2.1 Endpoints Summary
 
@@ -178,10 +178,10 @@ All business and validation failures in `demo-api` are converted by `BusinessRul
 | `400` | `DUPLICATE_SKU` | Same SKU appears more than once in `lines` (`BR-004`). |
 | `400` | `INVALID_DISCOUNT_CODE` | Unrecognized `discountCode` (not `SAVE10` or `VIP20`). |
 | `400` | `DISCOUNT_NOT_APPLICABLE` | `VIP20` applied when `subtotal < 1,000,000` VND (`BR-006`). |
-| `404` | `UNKNOWN_SKU` | SKU not found in `demo-inventory` during checkout snapshot (`Feature 2.3`). |
+| `400` | `UNKNOWN_SKU` | SKU not found (or blank) during checkout snapshot against `demo-inventory` (`Feature 2.3`). |
 | `404` | `ORDER_NOT_FOUND` | Unknown `id` on `GET`, `/pay`, `/cancel`, `/expire`, or `/notified`. |
-| `409` | `INACTIVE_PRODUCT` | SKU has `active: false` in `demo-inventory` (`BR-002`). |
-| `409` | `RESERVATION_FAILED` | `demo-inventory` rejected `POST /api/stock/reserve` (e.g., `INSUFFICIENT_STOCK`). |
+| `400` | `INACTIVE_PRODUCT` | SKU has `active: false` in `demo-inventory` during checkout snapshot (`BR-002`). |
+| `409` | `INSUFFICIENT_STOCK` / `INACTIVE_PRODUCT` / `RESERVATION_FAILED` | `demo-inventory` rejected `POST /api/stock/reserve` (passes through upstream `409` `code`, or falls back to `RESERVATION_FAILED`). |
 | `409` | `ORDER_NOT_PAYABLE` | `/pay` called on non-`Pending` order. |
 | `409` | `ORDER_EXPIRED` | `/pay` called after 30-minute `Payment Window` (`BR-008`). |
 | `409` | `ORDER_NOT_CANCELLABLE` | `/cancel` called on `Cancelled` or `Expired` order. |

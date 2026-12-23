@@ -46,7 +46,7 @@ Duc Le ran a live end-to-end demo across `demo-inventory`, `demo-api`, `demo-web
 - **Storefront & Pricing**: Trang Vo verified `"Only {stock} left"` badges on low-stock items (`<= 5`) and confirmed `VIP20` (`20%` off up to `300,000` **VND**, minimum `1,000,000` **VND**) and `SAVE10` (`10%` off up to `100,000` **VND**) behave per `BR-005` and `BR-006`.
 - **Expiration & Outbox**: Minh Nguyen ran `demo-worker` against an expired `Pending` order, confirming `POST /api/orders/{id}/expire` released reserved stock in `demo-inventory` and appended `"Order {short_id} expired"` to `outbox.jsonl` without duplicating on subsequent polls.
 - **Refund Visibility**: Ha Pham verified cancelled `Paid` orders show `Refund due` in `storefront-web` and emit `"5 working days"` SLA messaging in `outbox.jsonl` (`BR-011`, `BR-012`).
-- **Resilience & Health Checks**: Duc Le triggered `/health` on both `inventory-service` (`:4001`) and `orders-api` (`:5080`) and confirmed `notify-worker` `--once` mode and linear retry handling (`5.1`).
+- **Resilience & Health Checks**: Duc Le triggered `/health` on both `inventory-service` (`:4002`) and `orders-api` (`:5080`) and confirmed `notify-worker` `--once` mode and linear retry handling (`5.1`).
 
 ---
 

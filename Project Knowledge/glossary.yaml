@@ -211,6 +211,7 @@
   aliases:
     - vi-VN
     - format_vnd
+    - money
   repos:
     - demo-inventory
     - demo-api
@@ -251,6 +252,7 @@
     - StandardShippingFee
     - FreeShippingThreshold
     - FREE_SHIPPING_THRESHOLD
+    - SHIPPING_FEE
   repos:
     - demo-api
     - demo-web
