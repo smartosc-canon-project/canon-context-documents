@@ -12,7 +12,7 @@ Each ShopLite component has a canonical **repository folder name** (used in `rep
 
 | Repo Name (Canonical ID) | Logical Service / Package Name | Primary Tech Stack | Default Port / Mode |
 | :--- | :--- | :--- | :--- |
-| `demo-inventory` | `inventory-service` | TypeScript / Node.js ESM / Express | `:4001` |
+| `demo-inventory` | `inventory-service` | TypeScript / Node.js ESM / Express | `:4002` |
 | `demo-api` | `orders-api` (`OrdersApi`) | C# / ASP.NET Core 8 | `:5080` |
 | `demo-web` | `storefront-web` | TypeScript / Vite / Vanilla DOM | Static SPA |
 | `demo-worker` | `notify-worker` (`notify_worker`) | Python 3.11+ (stdlib only) | Polling CLI (`15s`) |
@@ -24,11 +24,11 @@ Each ShopLite component has a canonical **repository folder name** (used in `rep
 - **Line Collection Terminology**: `orders-api` and `storefront-web` name order line arrays `lines`; `InventoryClient` maps them to `items` when calling `inventory-service` (`demo-api/Services/InventoryClient.cs:35`, `demo-inventory/src/inventory.ts:10-15`).
 - **Language-Idiomatic Identifiers**:
   - C# (`demo-api`): `PascalCase` classes, properties, and methods.
-  - TypeScript (`demo-inventory`, `demo-web`): `camelCase` functions/variables, `PascalCase` interfaces/classes, `UPPER_SNAKE_CASE` constants, `.js` relative import specifiers in ESM (`demo-inventory/src/app.ts:1-3`).
+  - TypeScript (`demo-inventory`, `demo-web`): `camelCase` functions/variables, `PascalCase` interfaces/classes, `UPPER_SNAKE_CASE` constants; `demo-inventory` (Node.js ESM) uses `.js` relative import specifiers (`demo-inventory/src/app.ts:1-3`), whereas `demo-web` (Vite bundler) uses extensionless relative imports (`demo-web/src/main.ts:1-4`).
   - Python (`demo-worker`): `snake_case` modules, functions, and dataclass fields; `UPPER_SNAKE_CASE` env vars (`ORDERS_API_URL`, `POLL_SECONDS`, `PENDING_TTL_MINUTES`, `OUTBOX_PATH`, `HTTP_RETRIES`).
 - **Browser Storage Namespace**: Prefix `localStorage` keys with `shoplite.` (`"shoplite.cart"`, `"shoplite.email"`) (`demo-web/src/cart.ts:14`, `demo-web/src/main.ts:15`).
 - **Error Envelopes**:
-  - `demo-api` returns `{ code, message }` with `400`, `404`, or `409` status codes and `UPPER_SNAKE_CASE` machine codes (e.g., `ORDER_NOT_FOUND`, `ORDER_EXPIRED`, `CANCELLATION_WINDOW_PASSED`, `RESERVATION_FAILED`) (`demo-api/Services/BusinessRuleException.cs:15-16`).
+  - `demo-api` returns `{ code, message }` with `400`, `404`, or `409` status codes and `UPPER_SNAKE_CASE` machine codes for `BusinessRuleException` (e.g., `ORDER_NOT_FOUND`, `ORDER_EXPIRED`, `CANCELLATION_WINDOW_PASSED`, upstream `demo-inventory` `409` passthrough codes like `INSUFFICIENT_STOCK`/`INACTIVE_PRODUCT`, or fallback `RESERVATION_FAILED`) (`demo-api/Services/BusinessRuleException.cs:15-16`, `demo-api/Services/OrderService.cs:71-74`); ASP.NET Core model binding failures return `400 ProblemDetails` and non-GUID route IDs return `404`.
   - `demo-inventory` returns `{ code, skus }` with `400`, `404`, `409`, or `500` (`INVALID_REQUEST`, `UNKNOWN_SKU`, `INACTIVE_PRODUCT`, `INSUFFICIENT_STOCK`, `INTERNAL_ERROR`) (`demo-inventory/src/app.ts:4-9`, `demo-inventory/src/app.ts:64-71`).
 - **Currency & Short ID Formatting**:
   - Format VND amounts with Vietnamese locale / dot thousands separators (`vi-VN` in `demo-web/src/format.ts:1-3`, `format_vnd` in `demo-worker/notify_worker/templates.py:1-2`).

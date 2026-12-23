@@ -29,9 +29,9 @@ Duc Le reviewed all eight runtime boundaries documented in `system-map.yaml`:
 
 | Source -> Target | Protocol & Config | Operations & Contracts | Operational Constraints |
 | :--- | :--- | :--- | :--- |
-| `demo-web` -> `demo-inventory` | HTTP/JSON (`VITE_INVENTORY_API`, `:4001`) | `GET /api/products` for active **Product** cards and `lowStock` flags | Wildcard CORS enabled |
+| `demo-web` -> `demo-inventory` | HTTP/JSON (`VITE_INVENTORY_API`, `:4002`) | `GET /api/products` for active **Product** cards and `lowStock` flags | Wildcard CORS enabled |
 | `demo-web` -> `demo-api` | HTTP/JSON (`VITE_ORDERS_API`, `:5080`) | `GET /api/orders?email=`, `POST /api/orders`, `POST /api/orders/{id}/pay`, `POST /api/orders/{id}/cancel` | Static SPA client |
-| `demo-api` -> `demo-inventory` | HTTP/JSON (`http://localhost:4001`) | `GET /api/products/{sku}` (checkout snapshot), `POST /api/stock/reserve`, `POST /api/stock/release` | `5s` request timeout |
+| `demo-api` -> `demo-inventory` | HTTP/JSON (`http://localhost:4002`) | `GET /api/products/{sku}` (checkout snapshot), `POST /api/stock/reserve`, `POST /api/stock/release` | `5s` request timeout |
 | `demo-worker` -> `demo-api` | HTTP/JSON polling (`ORDERS_API_URL`, `:5080`) | `GET /api/orders?status=Pending`, `POST /api/orders/{id}/expire`, `GET /api/orders/pending-notifications`, `POST /api/orders/{id}/notified` | `10s` timeout, `15s` poll (`POLL_SECONDS`), `3` retries (`HTTP_RETRIES`) |
 | `demo-web` -> Browser Storage | Web Storage API (`localStorage`) | `"shoplite.cart"` (**Cart**) and `"shoplite.email"` | Client-only persistence |
 | `demo-worker` -> Local File | UTF-8 JSONL (`OUTBOX_PATH`) | Appends `{ sentAt, orderId, status, to, subject, body }` to `outbox.jsonl` | Stand-in for `4.3` email provider |

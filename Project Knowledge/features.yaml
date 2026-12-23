@@ -291,9 +291,11 @@ features:
     slug: persistent-database-storage
     status: in-progress
     summary: >
-      Migrate orders-api (ConcurrentDictionary) and inventory-service (in-memory
-      Maps) from volatile in-memory storage to durable database persistence so
-      orders, stock levels, and reservations survive service restarts.
+      Architecture and SQL schema design in progress (no database packages or
+      persistence code committed yet); migrating orders-api (ConcurrentDictionary)
+      and inventory-service (in-memory Maps) from volatile in-memory storage to
+      durable database persistence so orders, stock levels, and reservations
+      survive service restarts.
     repos:
       - demo-api
       - demo-inventory

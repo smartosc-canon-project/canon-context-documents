@@ -2,7 +2,7 @@ repos:
   - name: demo-inventory
     role: Product catalog and stock reservation microservice (inventory-service)
     description: >
-      TypeScript/Express HTTP service (default port 4001) managing the in-memory
+      TypeScript/Express HTTP service (default port 4002) managing the in-memory
       ShopLite product catalog in VND, low-stock flags, and atomic, idempotent
       per-order stock reservations and releases.
   - name: demo-api
@@ -33,7 +33,7 @@ integrations:
       - demo-api
       - demo-inventory
     description: >
-      orders-api calls inventory-service (default http://localhost:4001, 5s timeout)
+      orders-api calls inventory-service (default http://localhost:4002, 5s timeout)
       to fetch authoritative product snapshots (GET /api/products/{sku}), reserve
       stock atomically on order creation (POST /api/stock/reserve), and release
       held stock on cancellation or expiration (POST /api/stock/release).
@@ -52,7 +52,7 @@ integrations:
     description: >
       storefront-web fetches active catalog products and stock badges directly
       from inventory-service via GET /api/products (configured by
-      VITE_INVENTORY_API, default http://localhost:4001) with wildcard CORS.
+      VITE_INVENTORY_API, default http://localhost:4002) with wildcard CORS.
     sources:
       - demo-web/src/api.ts:1
       - demo-web/src/api.ts:67
@@ -85,7 +85,8 @@ integrations:
       - demo-api
     description: >
       notify-worker polls orders-api (ORDERS_API_URL, default http://localhost:5080,
-      10s timeout, 3 retries on 5xx/network errors) to list Pending orders
+      10s timeout, up to 3 total attempts — 1 initial + 2 retries with linear
+      backoff on 5xx/network errors) to list Pending orders
       (GET /api/orders?status=Pending), expire overdue orders
       (POST /api/orders/{id}/expire), fetch unnotified orders
       (GET /api/orders/pending-notifications), and acknowledge delivery

@@ -54,7 +54,7 @@ ShopLite separates domain responsibilities across four independently deployable 
 
 | Repo Name | Logical Service | Stack & Default Mode | Owned Domain Scope |
 | :--- | :--- | :--- | :--- |
-| `demo-inventory` | `inventory-service` | TypeScript / Node.js ESM / Express (`:4001`) | Seeded VND product catalog, active/inactive filtering (`?includeInactive=true`), derived `lowStock` flag (`stock <= 5`), atomic and idempotent `Stock Reservation` (`POST /api/stock/reserve`) and release (`POST /api/stock/release`), `/health` probe (`demo-inventory/src/app.ts:27-62`). |
+| `demo-inventory` | `inventory-service` | TypeScript / Node.js ESM / Express (`:4002`) | Seeded VND product catalog, active/inactive filtering (`?includeInactive=true`), derived `lowStock` flag (`stock <= 5`), atomic and idempotent `Stock Reservation` (`POST /api/stock/reserve`) and release (`POST /api/stock/release`), `/health` probe (`demo-inventory/src/app.ts:27-62`). |
 | `demo-api` | `orders-api` (`OrdersApi`) | C# / ASP.NET Core 8 (`:5080`) | Order validation (`Order Line Limits`), authoritative catalog snapshot via `InventoryClient`, VND pricing/discounts/shipping (`PricingService`), order lifecycle state machine (`Pending`, `Paid`, `Cancelled`, `Expired`), `Refund Due` calculation, `Notification Tracking` (`NotifiedStatus`), `/health` probe (`demo-api/Controllers/OrdersController.cs:15-44`, `demo-api/Program.cs:43`). |
 | `demo-web` | `storefront-web` | TypeScript / Vite / Vanilla DOM (Static SPA) | Product catalog grid with stock badges, `localStorage`-backed `Cart` (`"shoplite.cart"`) and email (`"shoplite.email"`), pre-discount shipping estimate, checkout submission, email-filtered order history, and Pay/Cancel actions (`demo-web/src/main.ts:15-162`, `demo-web/src/cart.ts:4-68`). |
 | `demo-worker` | `notify-worker` (`notify_worker`) | Python 3.11+ stdlib CLI (15s poll / `--once`) | Background polling of `orders-api` to expire overdue `Pending` orders (`>= 30` minutes), render VND status emails (`Paid`, `Cancelled`, `Expired`), append records to `Notification Outbox` (`outbox.jsonl`), and acknowledge delivery (`demo-worker/notify_worker/jobs.py:18-52`). |
@@ -108,7 +108,7 @@ Every captured stakeholder requirement in `requirements.yaml` is mapped below to
 
 ### 5.1 Latency, Timeouts & Polling Cadence
 
-- **Synchronous Checkout Calls**: `demo-api` enforces a **5-second HTTP timeout** when calling `demo-inventory` (`http://localhost:4001` default) for product snapshots, stock reservations, and releases (`demo-api/Program.cs:16-20`, `demo-api/Services/InventoryClient.cs:10-56`).
+- **Synchronous Checkout Calls**: `demo-api` enforces a **5-second HTTP timeout** when calling `demo-inventory` (`http://localhost:4002` default) for product snapshots, stock reservations, and releases (`demo-api/Program.cs:16-20`, `demo-api/Services/InventoryClient.cs:10-56`).
 - **Background Worker Polling**: `demo-worker` polls `demo-api` (`ORDERS_API_URL`, default `http://localhost:5080`) every **15 seconds** (`POLL_SECONDS`) with a **10-second HTTP timeout** per request (`demo-worker/notify_worker/config.py:7-8`, `demo-worker/notify_worker/client.py:17-61`).
 - **Same-Cycle Expiration & Notification Ordering**: Each worker cycle runs unpaid order expiration before notification dispatch so newly expired orders emit emails within the same polling cycle (`demo-worker/notify_worker/jobs.py:48-52`).
 

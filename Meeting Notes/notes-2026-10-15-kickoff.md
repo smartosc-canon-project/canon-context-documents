@@ -41,7 +41,7 @@ Duc Le walked the team through the four **ShopLite** repositories (`system-map.y
 
 | Repo ID | Logical Service Name | Tech Stack & Runtime | Primary Scope for Release 1 |
 | :--- | :--- | :--- | :--- |
-| `demo-inventory` | `inventory-service` | TypeScript / Node.js ESM / Express (`:4001`) | Seeded **Product** catalog in **VND**, **Low Stock** calculation (`lowStock`), atomic & idempotent **Stock Reservation** and release |
+| `demo-inventory` | `inventory-service` | TypeScript / Node.js ESM / Express (`:4002`) | Seeded **Product** catalog in **VND**, **Low Stock** calculation (`lowStock`), atomic & idempotent **Stock Reservation** and release |
 | `demo-api` | `orders-api` | C# / ASP.NET Core 8 (`:5080`) | **Order** aggregate, **Order Line Limits**, **Discount Code** & **Shipping Fee** pricing, order lifecycle states (`Pending`, `Paid`, `Cancelled`, `Expired`), **Notification Tracking** |
 | `demo-web` | `storefront-web` | TypeScript / Vite / Vanilla DOM (Static SPA) | Product grid, `localStorage`-backed **Cart**, checkout submission, email-based order lookup, Pay & Cancel actions |
 | `demo-worker` | `notify-worker` | Python 3.11+ stdlib CLI (`15s` poll) | Automated unpaid order expiration past the 30-minute **Payment Window** and **Notification Outbox** (`outbox.jsonl`) rendering |
